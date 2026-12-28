@@ -97,6 +97,7 @@ fn fill([device, video, sound, picture, view]: &[Menu; 5], a: &mut Actions) -> R
     for (i, n) in ["Plain upscaling", "FSR upscaling (fast)", "FSRCNNX upscaling (AI, slower)"].iter().enumerate() {
         picture.set(a, n, s.upscaler == i as u32, move |s| s.upscaler = i as u32);
     }
+    picture.set(a, "Upscaler at native size too (crisper, needs FSR or FSRCNNX)", s.native, |s| s.native ^= true);
     picture.line();
     picture.item(a, "Sharpening, debanding, color...", false, sliders);
     picture.line();

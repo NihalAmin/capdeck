@@ -22,19 +22,24 @@ impl Consts {
     pub fn new(s: &Settings, bt709: bool, full: bool, src: (u32, u32), dst: (u32, u32), original: bool) -> Self {
         let v = |i: usize| (if original { 0 } else { s.sliders[i] }) as f32;
         let pct = |i: usize| (if original { 100 } else { s.sliders[i] }) as f32 / 100.0;
-        let scaler = if dst.0 < src.0 { 2 } else { (s.upscaler == 1 && !original && dst.0 > src.0) as u32 };
+        // Upscaling a picture that is not enlarged: double, sharpen, shrink back
+        let run = !original && (dst.0 > src.0 || s.native);
+        let scaler = if run && s.upscaler == 1 { 1 } else if dst.0 < src.0 { 2 } else { 0 };
         let mut c = Consts {
             src: [src.0 as f32, src.1 as f32], dst: [dst.0 as f32, dst.1 as f32],
             bt709: bt709 as u32, full: full as u32, scaler, dither: 0,
             sharp: v(SHARPEN) / 100.0, deband: v(DEBAND) * 0.0015, bright: v(BRIGHTNESS) / 200.0,
             contrast: pct(CONTRAST), gamma: pct(GAMMA), sat: pct(SATURATION),
-            net: (s.upscaler == 2 && !original && dst.0 > src.0) as u32, guided: !original as u32,
+            net: (run && s.upscaler == 2) as u32, guided: !original as u32,
         };
         c.dither = (c.deband > 0.0 || c.bright != 0.0 || c.contrast != 1.0 || c.gamma != 1.0) as u32;
         c
     }
+    /// The upscaler runs although the picture is not enlarged.
+    fn native(&self) -> bool { self.dst[0] <= self.src[0] && (self.net == 1 || self.scaler == 1) }
     /// What the scaling step does with these settings.
     pub fn scaling(&self) -> &'static str {
+        if self.native() { return if self.net == 1 { "FSRCNNX 1:1" } else { "FSR 1:1" }; }
         if self.src == self.dst { return "none, 1:1"; }
         if self.net == 1 { return "FSRCNNX"; }
         ["plain", "FSR", "shrink"][self.scaler as usize]
@@ -48,7 +53,7 @@ type Target = (ID3D11RenderTargetView, ID3D11ShaderResourceView, (u32, u32));
 
 pub struct Pipeline {
     pub dev: ID3D11Device, pub ctx: ID3D11DeviceContext,
-    ps: [Option<ID3D11PixelShader>; 4], blend: Option<ID3D11BlendState>, cb: ID3D11Buffer, mid: [Option<Target>; 2], net: Option<Net>,
+    ps: [Option<ID3D11PixelShader>; 4], blend: Option<ID3D11BlendState>, cb: ID3D11Buffer, mid: [Option<Target>; 4], net: Option<Net>,
     disjoint: ID3D11Query, stamps: [ID3D11Query; 5], pending: bool,
     /// Sum and count of the timings since the caller last cleared them.
     pub gpu: (GpuMs, u32), pub overlay: Option<Overlay>,
@@ -109,7 +114,7 @@ impl Pipeline {
             ctx.PSSetSamplers(0, Some(&[smp]));
             ctx.PSSetConstantBuffers(0, Some(&[cb.clone()]));
             ctx.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            Ok(Pipeline { dev, ctx, ps, blend, cb: cb.unwrap(), mid: [None, None], net: None, disjoint, stamps, pending: false, gpu: Default::default(), overlay: None })
+            Ok(Pipeline { dev, ctx, ps, blend, cb: cb.unwrap(), mid: Default::default(), net: None, disjoint, stamps, pending: false, gpu: Default::default(), overlay: None })
         }
     }
 
@@ -165,7 +170,9 @@ impl Pipeline {
         let src = (c.src[0] as u32, c.src[1] as u32);
         let dst = (c.dst[0] as u32, c.dst[1] as u32);
         let a = self.target(0, src)?;
-        let b = if src == dst { None } else { Some(self.target(1, dst)?) };
+        let b = if src == dst && !c.native() { None } else { Some(self.target(1, dst)?) };
+        let doubled = (src.0 * 2, src.1 * 2);
+        let wide = if c.native() { vec![self.target(2, doubled)?, self.target(3, doubled)?] } else { vec![] };
         if c.net == 1 && self.net.is_none() { self.net = Some(Net::new(&self.dev)?); } // first use only
         let ctx = self.ctx.clone();
         let shaders = self.ps.clone();
@@ -187,9 +194,27 @@ impl Pipeline {
             ctx.UpdateSubresource(&self.cb, 0, None, c as *const _ as _, 0, 0);
             pass(0, input, &a.0, (0.0, 0.0), src);
             stamp(1);
-            let doubled = (src.0 * 2, src.1 * 2);
             let net_out;
             let last = match &b {
+                Some(b) if c.native() => {
+                    let step = |c: Consts, from: &_, to: &Target| {
+                        ctx.UpdateSubresource(&self.cb, 0, None, &c as *const _ as _, 0, 0);
+                        pass(if c.src == c.dst { 2 } else { 1 }, from, &to.0, (0.0, 0.0), to.2);
+                    };
+                    let big = [doubled.0 as f32, doubled.1 as f32];
+                    let up = if c.net == 1 {
+                        net_out = self.net.as_mut().unwrap().run(&self.dev, &ctx, &self.cb, &a.1, src)?;
+                        &net_out
+                    } else {
+                        step(Consts { dst: big, ..*c }, &a.1, &wide[0]);
+                        &wide[0].1
+                    };
+                    // Sharpening at double size and then averaging down adds far less grain than at native size
+                    step(Consts { src: big, dst: big, bright: 0.0, contrast: 1.0, gamma: 1.0, sat: 1.0, dither: 0, ..*c }, up, &wide[1]);
+                    step(Consts { src: big, scaler: if src == dst { 3 } else { 2 }, ..*c }, &wide[1].1, b);
+                    ctx.UpdateSubresource(&self.cb, 0, None, &Consts { sharp: 0.0, ..*c } as *const _ as _, 0, 0);
+                    &b.1
+                }
                 Some(b) if c.net == 1 => {
                     net_out = self.net.as_mut().unwrap().run(&self.dev, &ctx, &self.cb, &a.1, src)?;
                     if dst == doubled { &net_out } else {
@@ -276,11 +301,28 @@ mod tests {
         s.sliders[SHARPEN] = 100;
         s.sliders[DEBAND] = 10;
         for dst in [(64, 36), (128, 72), (86, 48), (32, 18), (192, 108)] {
-            for (upscaler, original, tol) in [(1, true, 2), (0, false, 2), (1, false, 2), (2, false, 6)] {
-                s.upscaler = upscaler;
+            for (upscaler, original, tol, native) in [(1, true, 2, true), (0, false, 2, true), (1, false, 2, false), (2, false, 6, false), (1, false, 2, true), (2, false, 6, true)] {
+                (s.upscaler, s.native) = (upscaler, native);
                 for px in render(&s, &img, (64, 36), dst, original) { assert!(near(px, [0, 0, 255, 255], tol), "{dst:?} {upscaler} {px:?}"); }
             }
         }
+    }
+
+    #[test]
+    fn native_upscaling_is_as_crisp_with_less_grain() {
+        // Left: grain on grey. Right: stripes 4 px wide.
+        let y = |x: usize, y: usize| if x < 32 { 118 + ((x * 7 + y * 13) % 5) as u8 * 2 } else if x / 4 % 2 == 0 { 70 } else { 170 };
+        let img: Vec<u8> = (0..36).flat_map(|r| (0..64).flat_map(move |x| [y(x, r), 128])).collect();
+        let mut s = Settings { upscaler: 2, ..Default::default() };
+        s.sliders[DEBAND] = 0;
+        let mut look = |native| {
+            s.native = native;
+            let p = render(&s, &img, (64, 36), (64, 36), false);
+            let spread = |r: std::ops::Range<usize>| { let v = r.map(|x| p[18 * 64 + x][1]); v.clone().max().unwrap() - v.min().unwrap() };
+            (spread(6..26), spread(38..58))
+        };
+        let (now, native) = (look(false), look(true));
+        assert!(native.0 < now.0 && native.1 as i32 > now.1 as i32 - 12, "grain, contrast: now {now:?} native {native:?}");
     }
 
     #[test]

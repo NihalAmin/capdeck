@@ -8,9 +8,18 @@ CapDeck is a small, fast capture card viewer for Windows, built in Rust. It show
 
 Budget cards often come with basic software, or none. CapDeck picks the best mode your card offers, uncompressed when possible, then sharpens the picture and scales it to fit your monitor.
 
+## Download
+
+1. Get the zip from the [latest release](https://github.com/NihalAmin/capdeck/releases/latest) and extract it.
+2. Plug in your capture card and close any other program using it, such as OBS.
+3. Run `capdeck.exe`. There is nothing to install.
+
+It needs 64-bit Windows 10 or 11. The program isn't code-signed, so Windows may show a "Windows protected your PC" warning the first time. Settings are saved in `capdeck.ini` next to the program.
+
 ## Features
 
 - **Upscaling:** FSR 1 (fast) or FSRCNNX, a small AI upscaler
+- **Crisper at native size:** the upscalers can also run when the picture isn't enlarged, for sharpening with less grain
 - **Picture cleanup:** sharpening, debanding and cleaner color edges
 - **Picture controls:** brightness, contrast, gamma and saturation
 - **Smoother fullscreen:** matches your monitor's refresh rate to the video, such as 120 Hz for 60 fps

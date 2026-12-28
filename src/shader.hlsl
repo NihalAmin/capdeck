@@ -116,6 +116,7 @@ float4 ps_scale(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target {
     int i, j;
     float3 sum = 0;
     if (scaler == 1) return float4(easu(q, f), 1);
+    if (scaler == 3) return float4(t.SampleLevel(s, uv, 0).rgb, 1); // exactly half: averages 2x2 pixels
     if (scaler == 2) { // smaller window: average the whole footprint, no shimmer
         for (j = 0; j < 4; j++) for (i = 0; i < 4; i++)
             sum += t.SampleLevel(s, uv + (float2(i, j) - 1.5) / 4 / dst, 0).rgb;
