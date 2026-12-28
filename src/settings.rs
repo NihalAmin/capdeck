@@ -35,6 +35,7 @@ pub struct Settings {
     pub upscaler: u32, // 0 plain, 1 FSR, 2 FSRCNNX
     pub tearing: bool, pub mute: bool, pub stats: bool, pub overlay: bool, pub match_hz: bool,
     pub native: bool, // run the upscaler even when the picture is not enlarged
+    pub updates: bool, // look for a new version at startup
     pub sliders: [i32; 8],
 }
 
@@ -43,7 +44,7 @@ impl Default for Settings {
         Settings {
             device: String::new(), audio_in: String::new(), audio_out: String::new(),
             width: 0, height: 0, fps: 0, format: 0, matrix: 0, range: 0,
-            upscaler: 1, tearing: false, mute: false, stats: true, overlay: false, match_hz: true, native: false, sliders: SLIDERS.map(|s| s.default),
+            upscaler: 1, tearing: false, mute: false, stats: true, overlay: false, match_hz: true, native: false, updates: true, sliders: SLIDERS.map(|s| s.default),
         }
     }
 }
@@ -51,9 +52,9 @@ impl Default for Settings {
 impl Settings {
     fn to_text(&self) -> String {
         let mut t = format!(
-            "device={}\naudio_in={}\naudio_out={}\nwidth={}\nheight={}\nfps={}\nformat={}\nmatrix={}\nrange={}\nupscaler={}\ntearing={}\nmute={}\nstats={}\noverlay={}\nmatch_hz={}\nnative={}\n",
+            "device={}\naudio_in={}\naudio_out={}\nwidth={}\nheight={}\nfps={}\nformat={}\nmatrix={}\nrange={}\nupscaler={}\ntearing={}\nmute={}\nstats={}\noverlay={}\nmatch_hz={}\nnative={}\nupdates={}\n",
             self.device, self.audio_in, self.audio_out, self.width, self.height, self.fps, self.format, self.matrix, self.range,
-            self.upscaler, self.tearing, self.mute, self.stats, self.overlay, self.match_hz, self.native);
+            self.upscaler, self.tearing, self.mute, self.stats, self.overlay, self.match_hz, self.native, self.updates);
         for (s, v) in SLIDERS.iter().zip(self.sliders) { t += &format!("{}={v}\n", s.key); }
         t
     }
@@ -68,7 +69,7 @@ impl Settings {
                 "format" => set(&mut s.format, v), "matrix" => set(&mut s.matrix, v), "range" => set(&mut s.range, v),
                 "fsr" if v == "false" => s.upscaler = 0, // older settings files
                 "upscaler" => set(&mut s.upscaler, v), "tearing" => set(&mut s.tearing, v),
-                "mute" => set(&mut s.mute, v), "stats" => set(&mut s.stats, v), "overlay" => set(&mut s.overlay, v), "match_hz" => set(&mut s.match_hz, v), "native" => set(&mut s.native, v),
+                "mute" => set(&mut s.mute, v), "stats" => set(&mut s.stats, v), "overlay" => set(&mut s.overlay, v), "match_hz" => set(&mut s.match_hz, v), "native" => set(&mut s.native, v), "updates" => set(&mut s.updates, v),
                 _ => if let Some(i) = SLIDERS.iter().position(|d| d.key == k) {
                     set(&mut s.sliders[i], v);
                     s.sliders[i] = s.sliders[i].clamp(SLIDERS[i].min, SLIDERS[i].max);
@@ -107,7 +108,7 @@ mod tests {
     use super::*;
     #[test]
     fn survives_save_load_and_garbage() {
-        let mut s = Settings { device: "A=B & C".into(), width: 1280, height: 720, upscaler: 2, overlay: true, match_hz: false, native: true, ..Default::default() };
+        let mut s = Settings { device: "A=B & C".into(), width: 1280, height: 720, upscaler: 2, overlay: true, match_hz: false, native: true, updates: false, ..Default::default() };
         s.sliders[BRIGHTNESS] = -20;
         assert_eq!(Settings::from_text(&s.to_text()), s);
         let g = Settings::from_text("fps=banana\nvolume=9999\nnonsense\nwhat=1\r\nstats=false\r\nfsr=false");

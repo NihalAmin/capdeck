@@ -1,5 +1,5 @@
 //! Menu bar, the same menus on right-click, and the slider window, both plain Win32.
-use crate::{audio, settings::{self, SLIDERS, Settings}, video, *};
+use crate::{audio, settings::{self, SLIDERS, Settings}, update::{self, State}, video, *};
 use std::{cell::RefCell, sync::atomic::AtomicIsize};
 use windows::Win32::{
     Media::Audio::{eCapture, eRender},
@@ -26,13 +26,17 @@ impl Menu {
     fn set(&self, acts: &mut Actions, label: &str, on: bool, f: impl FnOnce(&mut Settings) + 'static) {
         self.item(acts, label, on, |_| settings::update(f));
     }
+    fn note(&self, label: &str) { unsafe { let _ = AppendMenuW(self.h, MF_STRING | MF_GRAYED, 0, &text(label)); } }
     fn line(&self) { unsafe { let _ = AppendMenuW(self.h, MF_SEPARATOR, 0, None); } }
     fn sub(&self, label: &str, m: Menu) { unsafe { let _ = AppendMenuW(self.h, MF_POPUP, m.h.0 as usize, &text(label)); } }
 }
 
-const TITLES: [&str; 5] = ["Device", "Video", "Audio", "Picture", "View"];
+const UPDATE: usize = 5;
+fn titles() -> [&'static str; 6] {
+    ["Device", "Video", "Audio", "Picture", "View", if matches!(update::state(), State::Found(_)) { "Update available" } else { "Update" }]
+}
 
-fn fill([device, video, sound, picture, view]: &[Menu; 5], a: &mut Actions) -> Result<()> {
+fn fill([device, video, sound, picture, view, news]: &[Menu; 6], a: &mut Actions) -> Result<()> {
     let s = settings::get();
     let (modes, mode) = { let l = video::LIVE.lock().unwrap(); (l.modes.clone(), l.mode) };
 
@@ -113,18 +117,34 @@ fn fill([device, video, sound, picture, view]: &[Menu; 5], a: &mut Actions) -> R
     view.set(a, "Stats in title bar", s.stats, |s| s.stats ^= true);
     view.line();
     view.item(a, "Quit", false, |_| std::process::exit(0));
+
+    news.note(&format!("CapDeck {}", update::VERSION));
+    match update::state() {
+        State::Found(r) => {
+            let notes = r.clone();
+            news.item(a, &format!("Install {} and restart", r.version), false, |h| update::install(h, r));
+            news.item(a, "What's new", false, move |_| update::open_notes(&notes));
+        }
+        State::Busy(what) => news.note(what),
+        other => {
+            match other { State::Latest => news.note("You have the latest version"), State::Failed(e) => news.note(&e), _ => {} }
+            news.item(a, "Check now", false, update::check);
+        }
+    }
+    news.line();
+    news.set(a, "Check at startup", s.updates, |s| s.updates ^= true);
     Ok(())
 }
 
-fn groups(root: HMENU) -> Result<[Menu; 5]> {
-    let g = [Menu::new()?, Menu::new()?, Menu::new()?, Menu::new()?, Menu::new()?];
-    for (m, t) in g.iter().zip(TITLES) { unsafe { AppendMenuW(root, MF_POPUP, m.h.0 as usize, &text(t))?; } }
+fn groups(root: HMENU) -> Result<[Menu; 6]> {
+    let g = [Menu::new()?, Menu::new()?, Menu::new()?, Menu::new()?, Menu::new()?, Menu::new()?];
+    for (m, t) in g.iter().zip(titles()) { unsafe { AppendMenuW(root, MF_POPUP, m.h.0 as usize, &text(t))?; } }
     Ok(g)
 }
 
 // Only the window thread touches these.
 thread_local! {
-    static BAR: RefCell<Option<(HMENU, [Menu; 5])>> = const { RefCell::new(None) };
+    static BAR: RefCell<Option<(HMENU, [Menu; 6])>> = const { RefCell::new(None) };
     static ACTIONS: RefCell<Actions> = const { RefCell::new(vec![]) };
 }
 
@@ -138,6 +158,17 @@ pub fn show_bar(hwnd: HWND, on: bool) {
         b.as_ref().map(|b| b.0)
     });
     unsafe { let _ = SetMenu(hwnd, if on { bar.unwrap_or_default() } else { HMENU::default() }); }
+}
+
+/// Shows on the menu bar whether there is an update.
+pub fn refresh_title(hwnd: HWND) {
+    BAR.with_borrow(|b| {
+        let Some((root, groups)) = b else { return };
+        unsafe {
+            let _ = ModifyMenuW(*root, UPDATE as u32, MF_BYPOSITION | MF_POPUP, groups[UPDATE].h.0 as usize, &text(titles()[UPDATE]));
+            let _ = DrawMenuBar(hwnd);
+        }
+    });
 }
 
 /// WM_INITMENU: refill the dropdowns, so devices, modes and check marks are always current.

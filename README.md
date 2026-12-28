@@ -16,6 +16,12 @@ Budget cards often come with basic software, or none. CapDeck picks the best mod
 
 It needs 64-bit Windows 10 or 11. The program isn't code-signed, so Windows may show a "Windows protected your PC" warning the first time. Settings are saved in `capdeck.ini` next to the program.
 
+### Updates
+
+CapDeck asks GitHub for a newer version when it starts. If there is one, the menu shows **Update available**, and nothing is installed until you click **Install and restart**. The download is checked against the SHA-256 checksum GitHub lists for it. Your settings stay, and the previous version is kept as `capdeck.old.exe`.
+
+GitHub sees your IP address when CapDeck checks, as with any download. To turn this off, untick **Update > Check at startup**. Versions 0.1.0 and 0.1.1 don't have the updater, so they need one last manual update.
+
 ## Features
 
 - **Upscaling:** FSR 1 (fast) or FSRCNNX, a small AI upscaler
@@ -25,7 +31,8 @@ It needs 64-bit Windows 10 or 11. The program isn't code-signed, so Windows may 
 - **Smoother fullscreen:** matches your monitor's refresh rate to the video, such as 120 Hz for 60 fps
 - **Performance overlay:** shows what every step of a frame costs, in milliseconds
 - **Simple menus:** change device, resolution, frame rate, format and audio while it runs
-- **Lightweight:** one program of about 0.5 MB, with nothing to install
+- **One-click updates:** tells you when there is a new version and installs it when you say so
+- **Lightweight:** one program of about 0.7 MB, with nothing to install
 
 ## Measured performance
 

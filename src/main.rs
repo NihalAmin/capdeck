@@ -7,6 +7,7 @@ mod overlay;
 mod render;
 mod settings;
 mod ui;
+mod update;
 mod video;
 
 use std::sync::{Mutex, atomic::{AtomicBool, Ordering::Relaxed}};
@@ -96,6 +97,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
         },
         WM_ENTERMENULOOP => MENU_OPEN.store(true, Relaxed),
         WM_EXITMENULOOP => MENU_OPEN.store(false, Relaxed),
+        update::WM_UPDATE => ui::refresh_title(hwnd),
         WM_DESTROY => std::process::exit(0),
         _ => return unsafe { DefWindowProcW(hwnd, msg, wp, lp) },
     }
@@ -140,6 +142,7 @@ fn main() -> Result<()> {
         std::thread::spawn(move || video::run(HWND(h as _)));
         std::thread::spawn(audio::run);
         std::thread::spawn(audio::watch_default);
+        if settings::get().updates { update::check(hwnd); }
 
         let mut msg = MSG::default();
         while GetMessageW(&mut msg, None, 0, 0).as_bool() {
