@@ -61,6 +61,10 @@ cargo build --release
 
 Then run `target/release/capdeck.exe`. To pick a device by name, add part of it: `capdeck.exe elgato`.
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. [Open an issue](https://github.com/NihalAmin/capdeck/issues/new/choose) and pick a form, or read [CONTRIBUTING.md](CONTRIBUTING.md) before sending a pull request. Reports from other capture cards are especially useful.
+
 ## Credits
 
 The FSRCNNX shader comes from [Magpie](https://github.com/Blinue/Magpie) (GPLv3) and is based on [FSRCNNX](https://github.com/igv/FSRCNN-TensorFlow) by igv. FSR 1 is by AMD.

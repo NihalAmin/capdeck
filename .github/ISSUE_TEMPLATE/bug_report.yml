@@ -1,0 +1,57 @@
+name: Bug report
+description: Something doesn't work, looks wrong or lags
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. Please check that you have the [latest version](https://github.com/NihalAmin/capdeck/releases/latest) and that OBS or any other program using the capture card is closed.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you expected too. A screenshot or short video helps a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can I make it happen?
+      placeholder: |
+        1. Open CapDeck
+        2. Go to fullscreen
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: CapDeck version
+      description: Shown at the top of the Update menu. Older versions don't have that menu; use the number in the zip's name.
+      placeholder: 0.1.2
+    validations:
+      required: true
+  - type: input
+    id: card
+    attributes:
+      label: Capture card
+      description: Its brand and model, or the name shown in the Device menu.
+    validations:
+      required: true
+  - type: input
+    id: pc
+    attributes:
+      label: Windows version and graphics card
+      placeholder: Windows 11, GTX 1650 Ti
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Console and its video output
+      placeholder: PS5, 1440p at 60 Hz
+  - type: textarea
+    id: stats
+    attributes:
+      label: Title bar text
+      description: For lag or picture problems, copy the numbers from CapDeck's title bar (View > Stats in title bar), or add a screenshot of the performance overlay.
