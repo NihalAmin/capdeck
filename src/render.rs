@@ -15,6 +15,7 @@ pub struct Consts {
     bt709: u32, full: u32, scaler: u32, dither: u32,
     sharp: f32, deband: f32, bright: f32, contrast: f32,
     gamma: f32, sat: f32, net: u32, guided: u32,
+    deblur: u32, pad: [u32; 3],
 }
 
 impl Consts {
@@ -29,6 +30,7 @@ impl Consts {
             sharp: v(SHARPEN) / 100.0, deband: v(DEBAND) * 0.0015, bright: v(BRIGHTNESS) / 200.0,
             contrast: pct(CONTRAST), gamma: pct(GAMMA), sat: pct(SATURATION),
             net: (s.upscaler == 2 && !original && dst.0 > src.0) as u32, guided: !original as u32,
+            deblur: (s.deblur && !original && src == (1920, 1080)) as u32, pad: [0; 3],
         };
         c.dither = (c.deband > 0.0 || c.bright != 0.0 || c.contrast != 1.0 || c.gamma != 1.0) as u32;
         c
@@ -281,6 +283,15 @@ mod tests {
                 for px in render(&s, &img, (64, 36), dst, original) { assert!(near(px, [0, 0, 255, 255], tol), "{dst:?} {upscaler} {px:?}"); }
             }
         }
+    }
+
+    #[test]
+    fn deblur_keeps_flat_areas_and_only_runs_at_1080p() {
+        let s = Settings { deblur: true, ..Default::default() };
+        let img: Vec<u8> = [63, 102, 63, 240].repeat(960 * 1080);
+        for px in render(&s, &img, (1920, 1080), (1920, 1080), false) { assert!(near(px, [0, 0, 255, 255], 2), "{px:?}"); }
+        let on = |src, original| Consts::new(&s, true, false, src, (2560, 1440), original).deblur;
+        assert_eq!((on((1920, 1080), false), on((1920, 1080), true), on((2560, 1440), false)), (1, 0, 0));
     }
 
     #[test]
