@@ -34,6 +34,21 @@ fn score(m: &Mode, s: &Settings) -> [u32; 7] {
     ]
 }
 
+/// Spots frames that waited in a queue because the GPU fell behind, so that delay never builds up.
+struct Queue { best: f64, skipped: u32 }
+
+impl Queue {
+    /// `age` and `frame` in ms. True if a newer frame must already be waiting.
+    fn stale(&mut self, age: f64, frame: f64) -> bool {
+        self.best = age.min(self.best + 0.01); // creeps up, in case the card's clock drifts
+        if age <= self.best + 1.5 * frame { self.skipped = 0; return false; }
+        self.skipped += 1;
+        if self.skipped <= 8 { return true; }
+        *self = Queue { best: age, skipped: 0 }; // skipping did not help: this is simply the card's delay now
+        false
+    }
+}
+
 struct Gpu {
     hwnd: HWND, pipe: Pipeline, swap: IDXGISwapChain1,
     flags: DXGI_SWAP_CHAIN_FLAG, rtv: Option<ID3D11RenderTargetView>, size: (u32, u32), scaling: &'static str,
@@ -43,11 +58,9 @@ impl Gpu {
     fn new(hwnd: HWND) -> Result<Self> {
         unsafe {
             let factory: IDXGIFactory5 = CreateDXGIFactory1()?;
-            // Render on the GPU that drives this monitor: on hybrid laptops the other one adds a copy.
-            let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-            let adapter = (0..).map_while(|i| factory.EnumAdapters1(i).ok()).find(|a| {
-                (0..).map_while(|i| a.EnumOutputs(i).ok()).any(|o| o.GetDesc().is_ok_and(|d| d.Monitor == mon))
-            }).and_then(|a| a.cast::<IDXGIAdapter>().ok());
+            // Always the fastest GPU, even if another one drives this monitor: on a hybrid laptop the
+            // integrated one is too slow for FSRCNNX, and handing over the finished picture costs less.
+            let adapter = factory.cast::<IDXGIFactory6>().and_then(|f| f.EnumAdapterByGpuPreference::<IDXGIAdapter>(0, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE)).ok();
             let kind = if adapter.is_some() { D3D_DRIVER_TYPE_UNKNOWN } else { D3D_DRIVER_TYPE_HARDWARE };
             let pipe = Pipeline::new(adapter.as_ref(), kind)?;
             let mut tear = BOOL(0);
@@ -186,6 +199,7 @@ fn stream(gpu: &mut Gpu) -> Result<()> {
         gpu.pipe.gpu = Default::default();
         // Sums since the last report, in ms: card, copy, draw, present
         let (mut t0, mut last, mut frames, mut sum, mut slowest) = (Instant::now(), Instant::now(), 0u32, [0f64; 4], 0f64);
+        let mut queue = Queue { best: f64::MAX, skipped: 0 };
         while VIDEO_GEN.load(Relaxed) == generation {
             let (mut flags, mut ts, mut sample) = (0, 0, None);
             reader.ReadSample(STREAM, 0, None, Some(&mut flags), Some(&mut ts), Some(&mut sample))?;
@@ -195,12 +209,21 @@ fn stream(gpu: &mut Gpu) -> Result<()> {
             let Some(sample) = sample else { continue };
             let begin = Instant::now();
             let card = (MFGetSystemTime() - ts) as f64 / 1e4;
+            if queue.stale(card, 1e3 / mode.fps) { continue; }
+            let need = (w * h * 2) as usize; // a short buffer is a truncated USB frame: skip it
             let buf = sample.ConvertToContiguousBuffer()?;
             let (mut p, mut len) = (std::ptr::null_mut(), 0);
-            buf.Lock(&mut p, None, Some(&mut len))?;
-            let need = (w * h * 2) as usize; // a short buffer is a truncated USB frame: skip it
+            // Lock() makes a copy of the whole frame first; Lock2D() does not
+            let mut direct = buf.cast::<IMF2DBuffer>().ok().filter(|_| buf.GetCurrentLength().is_ok_and(|n| n as usize >= need));
+            if let Some(b) = &direct {
+                let mut pitch = 0;
+                b.Lock2D(&mut p, &mut pitch)?;
+                len = need as u32;
+                if pitch != w as i32 * 2 { b.Unlock2D()?; direct = None; } // padded lines: let Lock() pack them
+            }
+            if direct.is_none() { buf.Lock(&mut p, None, Some(&mut len))?; }
             let up = if len as usize >= need { gpu.pipe.upload(&tex, std::slice::from_raw_parts(p, need), w).map(|_| true) } else { Ok(false) };
-            buf.Unlock()?;
+            if let Some(b) = &direct { b.Unlock2D()?; } else { buf.Unlock()?; }
             if !up? { continue; }
             let copied = Instant::now();
             let set = settings::get();
@@ -265,6 +288,15 @@ pub fn run(hwnd: HWND) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_queued_frames_are_skipped() {
+        let mut q = Queue { best: f64::MAX, skipped: 0 };
+        for i in 0..1000 { assert!(!q.stale(16.7 + (i % 5) as f64 * 2.0, 16.7)); } // normal jitter
+        assert!(q.stale(90.0, 16.7) && q.stale(73.0, 16.7) && !q.stale(18.0, 16.7)); // a queue drains to the newest
+        // If the card itself becomes slower, showing it late beats not showing it
+        let shown = (0..1000).filter(|_| !q.stale(90.0, 16.7)).count();
+        assert!(shown > 990, "{shown}");
+    }
     const USB3: [(u32, u32, f64, bool); 7] = [(1920, 1080, 60.0002, false), (1920, 1080, 60.0002, true), (2048, 1152, 60.0002, true),
         (3840, 2160, 18.0, true), (2560, 1440, 30.0, true), (2560, 1440, 10.0, true), (1920, 1080, 30.0, true)];
     fn pick(v: &[(u32, u32, f64, bool)], s: &Settings) -> (u32, u32, u32, bool) {

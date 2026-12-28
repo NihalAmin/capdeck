@@ -36,7 +36,7 @@ USB 3 capture card, uncompressed 1080p60, scaled to 1440p on a GTX 1650 Ti with 
 | Capture card and USB | 16.7 ms |
 | Added by CapDeck | 8.6 ms |
 
-FSR is the default and is faster than FSRCNNX. These times leave out your monitor's own delay and any processing inside the card.
+Measured with version 0.1.0; 0.1.1 does less work per frame. FSR is the default and is faster than FSRCNNX. These times leave out your monitor's own delay and any processing inside the card.
 
 ## Good to know
 

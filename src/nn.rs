@@ -12,14 +12,15 @@ const SOURCE: &str = include_str!("fsrcnnx.hlsl");
 const NAMES: [&str; 8] = ["INPUT", "OUTPUT", "featureMap1", "featureMap2", "tex1", "tex2", "tex3", "tex4"];
 
 /// What Magpie would normally put around a pass. `src` is the first field of the shared constants.
+/// The network was made to run in half precision, which GPUs that support it do faster.
 const PRELUDE: &str = "
-#define MF float
-#define MF2 float2
-#define MF3 float3
-#define MF4 float4
-#define MF2x3 float2x3
-#define MF3x3 float3x3
-#define MF4x4 float4x4
+#define MF min16float
+#define MF2 min16float2
+#define MF3 min16float3
+#define MF4 min16float4
+#define MF2x3 min16float2x3
+#define MF3x3 min16float3x3
+#define MF4x4 min16float4x4
 cbuffer C : register(b0) { float2 src; };
 SamplerState sam : register(s0);
 SamplerState sam1 : register(s1);
@@ -28,7 +29,7 @@ float2 GetInputPt() { return 1 / src; }
 uint2 GetOutputSize() { return uint2(src) * 2; }
 float2 GetOutputPt() { return 0.5 / src; }
 uint2 Rmp8x8(uint a) { return uint2(a % 8, a / 8); }
-float4 MulAdd(float4 x, float4x4 y, float4 a) { return mul(x, y) + a; }
+min16float4 MulAdd(min16float4 x, min16float4x4 y, min16float4 a) { return mul(x, y) + a; }
 ";
 
 struct Pass { cs: ID3D11ComputeShader, block: (u32, u32), reads: Vec<usize>, writes: Vec<usize> }

@@ -86,9 +86,11 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
         WM_INITMENU => ui::refresh_bar(HMENU(wp.0 as _)),
         WM_COMMAND => ui::command(hwnd, wp.0 & 0xffff),
         WM_LBUTTONDBLCLK => toggle_fullscreen(hwnd),
-        // An open menu keeps asking its owner window for the cursor, so only hide it when none is open.
+        // Menus and the slider window ask this window, their owner, for the cursor too,
+        // so only hide it when nothing but the video is open.
         WM_SETCURSOR if FULLSCREEN.load(Relaxed) => unsafe {
-            let arrow = if MENU_OPEN.load(Relaxed) { LoadCursorW(None, IDC_ARROW).ok() } else { None };
+            let busy = MENU_OPEN.load(Relaxed) || ui::window().is_some();
+            let arrow = if busy { LoadCursorW(None, IDC_ARROW).ok() } else { None };
             SetCursor(arrow.as_ref());
             return LRESULT(1);
         },

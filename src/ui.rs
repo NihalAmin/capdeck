@@ -179,7 +179,8 @@ static WINDOW: AtomicIsize = AtomicIsize::new(0);
 const RESET: usize = 100; // slider i has id i, its label id 200+i
 const LABEL: i32 = 200;
 
-fn window() -> Option<HWND> {
+/// The slider window, while it is open.
+pub fn window() -> Option<HWND> {
     let h = HWND(WINDOW.load(Relaxed) as _);
     unsafe { IsWindow(h).as_bool() }.then_some(h)
 }
