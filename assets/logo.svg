@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="CapDeck">
+<rect width="512" height="512" rx="112" fill="#17191F"/>
+<g transform="translate(0 8)">
+<path d="M100 134H412A24 24 0 0 1 436 158V290A24 24 0 0 1 429 307L386 354A24 24 0 0 1 368 362H144A24 24 0 0 1 126 354L83 307A24 24 0 0 1 76 290V158A24 24 0 0 1 100 134Z" fill="none" stroke="#F2763B" stroke-width="28" stroke-linejoin="round"/>
+<path d="M200 164H233V185H266V206H299V227H332V248H200Z" fill="#F2763B"/>
+<path d="M200 248H332L200 332Z" fill="#FFF3EA"/>
+</g>
+</svg>

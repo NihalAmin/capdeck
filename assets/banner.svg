@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" role="img" aria-label="CapDeck: get more from your budget capture card">
+<rect width="1280" height="640" fill="#17191F"/>
+<g transform="translate(40 88) scale(.9)">
+<path d="M100 134H412A24 24 0 0 1 436 158V290A24 24 0 0 1 429 307L386 354A24 24 0 0 1 368 362H144A24 24 0 0 1 126 354L83 307A24 24 0 0 1 76 290V158A24 24 0 0 1 100 134Z" fill="none" stroke="#F2763B" stroke-width="28" stroke-linejoin="round"/>
+<path d="M200 164H233V185H266V206H299V227H332V248H200Z" fill="#F2763B"/>
+<path d="M200 248H332L200 332Z" fill="#FFF3EA"/>
+</g>
+<g font-family="Segoe UI, Inter, Arial, sans-serif">
+<text x="500" y="288" font-size="150" font-weight="700" letter-spacing="-5" fill="#FFF3EA">CapDeck</text>
+<text x="508" y="378" font-size="37" fill="#D5D0CC">Get more from your budget capture card</text>
+<text x="508" y="432" font-size="26" fill="#F2763B">Built in Rust, with FSR and AI upscaling</text>
+</g>
+</svg>

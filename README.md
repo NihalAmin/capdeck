@@ -1,0 +1,50 @@
+![CapDeck: get more from your budget capture card](assets/banner.png)
+
+# CapDeck
+
+**Get more from your budget capture card.**
+
+CapDeck is a small, fast capture card viewer for Windows, built in Rust. It shows your console on your PC with as little added delay as it can, and uses your graphics card to clean up and upscale the picture.
+
+Budget cards often come with basic software, or none. CapDeck picks the best mode your card offers, uncompressed when possible, then sharpens the picture and scales it to fit your monitor.
+
+## Features
+
+- **Upscaling:** FSR 1 (fast) or FSRCNNX, a small AI upscaler
+- **Picture cleanup:** sharpening, debanding and cleaner color edges
+- **Picture controls:** brightness, contrast, gamma and saturation
+- **Smoother fullscreen:** matches your monitor's refresh rate to the video, such as 120 Hz for 60 fps
+- **Performance overlay:** shows what every step of a frame costs, in milliseconds
+- **Simple menus:** change device, resolution, frame rate, format and audio while it runs
+- **Lightweight:** one program of about 0.5 MB, with nothing to install
+
+## Measured performance
+
+USB 3 capture card, uncompressed 1080p60, scaled to 1440p on a GTX 1650 Ti with FSRCNNX, sharpening and debanding on:
+
+| Step | Time per frame |
+|---|---|
+| Capture card and USB | 16.7 ms |
+| Added by CapDeck | 8.6 ms |
+
+FSR is the default and is faster than FSRCNNX. These times leave out your monitor's own delay and any processing inside the card.
+
+## Good to know
+
+- Upscaling makes the picture cleaner, but it can't restore detail your card never captured.
+- FSRCNNX needs a reasonably capable graphics card. Use FSR on integrated graphics.
+- CapDeck is a live viewer. It doesn't record or stream.
+- It works with devices Windows sees as a standard video source. So far it has been tested with one USB 3 card.
+- Uncompressed 1080p60 needs a USB 3 card in a USB 3 port.
+
+## Build
+
+```
+cargo build --release
+```
+
+Then run `target/release/capdeck.exe`. To pick a device by name, add part of it: `capdeck.exe elgato`.
+
+## Credits
+
+The FSRCNNX shader comes from [Magpie](https://github.com/Blinue/Magpie) (GPLv3) and is based on [FSRCNNX](https://github.com/igv/FSRCNN-TensorFlow) by igv. FSR 1 is by AMD.
