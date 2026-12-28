@@ -203,8 +203,7 @@ fn stream(gpu: &mut Gpu) -> Result<()> {
             buf.Unlock()?;
             if !up? { continue; }
             let copied = Instant::now();
-            let mut set = settings::get();
-            set.deblur &= mode.rate() == 60; // the card is sharp at 50 and below
+            let set = settings::get();
             let bt709 = if set.matrix == 0 { is709 } else { set.matrix == 2 };
             let full = if set.range == 0 { is_full } else { set.range == 2 };
             let present = gpu.draw(&srv, &set, bt709, full, w, h)?;

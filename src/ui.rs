@@ -98,7 +98,6 @@ fn fill([device, video, sound, picture, view]: &[Menu; 5], a: &mut Actions) -> R
         picture.set(a, n, s.upscaler == i as u32, move |s| s.upscaler = i as u32);
     }
     picture.line();
-    picture.set(a, "Fix 1440p60 blur (only when the PS5 outputs 1440p)", s.deblur, |s| s.deblur ^= true);
     picture.item(a, "Sharpening, debanding, color...", false, sliders);
     picture.line();
     picture.item(a, "Show original (or hold Space)", COMPARE.load(Relaxed), |_| { COMPARE.fetch_xor(true, Relaxed); });

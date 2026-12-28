@@ -9,7 +9,6 @@ cbuffer C : register(b0) {
     uint bt709; uint full; uint scaler; uint dither;
     float sharp; float deband; float bright; float contrast;
     float gamma; float sat; uint net; uint guided;
-    uint deblur; uint3 pad;
 };
 
 void vs(uint i : SV_VertexID, out float4 pos : SV_Position, out float2 uv : TEXCOORD) {
@@ -27,24 +26,9 @@ float3 yuv(int2 p) {
     return float3((p.x & 1) ? c.z : c.x, t.SampleLevel(s, float2(p.x + 1, p.y + 0.5) / src, 0).yw);
 }
 
-// With 1440p input at 1080p60, the MS2131 card squeezes each line to 1280 pixels and stretches it
-// back to 1920, so its blur repeats every 3 pixels. One filter per position, fitted by least squares
-// from this card's own 1080p60 (blurry) to 1080p50 (sharp) capture of the same screen.
-static const float UNDO[3][9] = {
-    { 0.025, -0.075,  0.126, 0.211, 0.952, -0.453,  0.221,  0.027, -0.034 },
-    { 0.117, -0.232,  0.002, 0.511, 0.636,  0.130, -0.244,  0.149, -0.069 },
-    { -0.064, 0.105, -0.279, 0.712, 0.677, -0.148,  0.034, -0.077,  0.040 },
-};
-float luma(int2 p) {
-    p.x = clamp(p.x, 0, int(src.x) - 1);
-    float4 c = t.Load(int3(p.x >> 1, p.y, 0));
-    return (p.x & 1) ? c.z : c.x;
-}
-
 float4 ps_yuv(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target {
     int2 p = int2(pos.xy);
     float3 v = yuv(p);
-    const float raw = v.x;
     if (guided && (p.x & 1) && p.x + 1 < int(src.x)) {
         // The card drops the colour of every odd pixel. Instead of the plain average of both
         // neighbours, lean towards the one whose brightness matches: edges stay clean.
@@ -58,11 +42,6 @@ float4 ps_yuv(float4 pos : SV_Position, float2 uv : TEXCOORD) : SV_Target {
         float3 a = yuv(p + o), b = yuv(p - o), c = yuv(p + q), e = yuv(p - q);
         float3 far = max(max(abs(a - v), abs(b - v)), max(abs(c - v), abs(e - v)));
         v = far < deband ? (a + b + c + e) / 4 : v; // only where all four agree, so detail stays
-    }
-    if (deblur) {
-        float sum = 0;
-        for (int k = 0; k < 9; k++) sum += UNDO[p.x % 3][k] * luma(p + int2(k - 4, 0));
-        v.x += sum - raw; // on top of any debanding, which only touches flat areas
     }
     float y = v.x * 255;
     float2 c = v.yz * 255 - 128;
