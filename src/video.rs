@@ -106,7 +106,11 @@ impl Gpu {
             let tear = s.tearing && self.flags.0 != 0;
             let t = Instant::now();
             self.swap.Present(0, if tear { DXGI_PRESENT_ALLOW_TEARING } else { DXGI_PRESENT(0) }).ok()?;
-            Ok(t.elapsed())
+            let took = t.elapsed();
+            // After Present, so this frame is not late. ponytail: waits for the GPU, which can cost
+            // the next frame on a slow one; poll the copy over later frames if that shows.
+            if shot::WANTED.swap(false, Relaxed) { shot::save(self.pipe.picture(input, &c), dst); }
+            Ok(took)
         }
     }
 }
@@ -199,6 +203,8 @@ fn stream(gpu: &mut Gpu) -> Result<()> {
         gpu.pipe.gpu = Default::default();
         // Sums since the last report, in ms: card, copy, draw, present
         let (mut t0, mut last, mut frames, mut sum, mut slowest) = (Instant::now(), Instant::now(), 0u32, [0f64; 4], 0f64);
+        let (mut perf, mut shown) = (vec![], None);
+        shot::WANTED.store(false, Relaxed); // pressed while there was no picture
         let mut queue = Queue { best: f64::MAX, skipped: 0 };
         while VIDEO_GEN.load(Relaxed) == generation {
             let (mut flags, mut ts, mut sample) = (0, 0, None);
@@ -229,6 +235,11 @@ fn stream(gpu: &mut Gpu) -> Result<()> {
             let set = settings::get();
             let bt709 = if set.matrix == 0 { is709 } else { set.matrix == 2 };
             let full = if set.range == 0 { is_full } else { set.range == 2 };
+            let notice = ui::notice();
+            if notice != shown {
+                shown = notice;
+                gpu.pipe.overlay = Overlay::panel(&gpu.pipe.dev, &perf, &shown, gpu.size.1);
+            }
             let present = gpu.draw(&srv, &set, bt709, full, w, h)?;
 
             let ms = |d: Duration| d.as_secs_f64() * 1e3;
@@ -243,10 +254,10 @@ fn stream(gpu: &mut Gpu) -> Result<()> {
                 let (g, n) = std::mem::take(&mut gpu.pipe.gpu);
                 let g = g.map(|v| v / n.max(1) as f64);
                 let (cpu, gpu_ms) = (copy + draw + show, g.iter().sum::<f64>());
-                gpu.pipe.overlay = if set.overlay {
+                perf = if set.overlay {
                     let frame = 1e3 / mode.fps; // what the chosen mode allows per frame
                     let step = |name: &str, ms| cost(format!("  {name}"), ms, frame);
-                    let lines = [
+                    vec![
                         note(format!("{fps:.1} fps   {mode}")),
                         cost("Frame time", 1e3 / fps, frame * 1.1), cost("Slowest frame", slowest, frame * 1.5),
                         note(""), note("CAPTURE CARD"), cost("  Capture + USB", card, f64::INFINITY),
@@ -255,9 +266,9 @@ fn stream(gpu: &mut Gpu) -> Result<()> {
                         step("Sharpen + color", g[2]), step("This overlay", g[3]),
                         note(""), cost("Added by this app", cpu + gpu_ms, frame), cost("Total to finished image", card + cpu + gpu_ms, f64::INFINITY),
                         note(audio::status()),
-                    ];
-                    Overlay::new(&gpu.pipe.dev, &lines, gpu.size.1).ok() // never stop the video over a missing overlay
-                } else { None };
+                    ]
+                } else { vec![] };
+                gpu.pipe.overlay = Overlay::panel(&gpu.pipe.dev, &perf, &shown, gpu.size.1);
                 let title = if set.stats { format!(
                     "CapDeck | {name} {mode} {fps:.1} fps | card {card:.1} ms, CPU {cpu:.2} ms, GPU {gpu_ms:.2} ms | {} {} | {}",
                     if bt709 { "BT.709" } else { "BT.601" }, if full { "full" } else { "limited" }, audio::status(),
