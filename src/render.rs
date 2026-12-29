@@ -244,6 +244,37 @@ impl Pipeline {
         Ok(())
     }
 
+    /// Draws the picture once more, without the overlay, and reads back its [b, g, r, a] pixels.
+    pub fn picture(&mut self, input: &ID3D11ShaderResourceView, c: &Consts) -> Result<Vec<[u8; 4]>> {
+        let (w, h) = (c.dst[0] as u32, c.dst[1] as u32);
+        let mut d = D3D11_TEXTURE2D_DESC {
+            Width: w, Height: h, MipLevels: 1, ArraySize: 1, Format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 }, BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32, ..Default::default()
+        };
+        unsafe {
+            let (mut out, mut rtv, mut stage) = (None, None, None);
+            self.dev.CreateTexture2D(&d, None, Some(&mut out))?;
+            let out = out.unwrap();
+            self.dev.CreateRenderTargetView(&out, None, Some(&mut rtv))?;
+            (d.Usage, d.BindFlags, d.CPUAccessFlags) = (D3D11_USAGE_STAGING, 0, D3D11_CPU_ACCESS_READ.0 as u32);
+            self.dev.CreateTexture2D(&d, None, Some(&mut stage))?;
+            let stage = stage.unwrap();
+            let overlay = self.overlay.take();
+            let drawn = self.draw(input, c, &rtv.unwrap(), (0.0, 0.0));
+            self.overlay = overlay;
+            drawn?;
+            self.ctx.CopyResource(&stage, &out);
+            let mut m = D3D11_MAPPED_SUBRESOURCE::default();
+            self.ctx.Map(&stage, 0, D3D11_MAP_READ, 0, Some(&mut m))?;
+            let mut px = Vec::with_capacity((w * h) as usize);
+            for y in 0..h as usize {
+                px.extend_from_slice(std::slice::from_raw_parts((m.pData as *const u8).add(y * m.RowPitch as usize) as *const [u8; 4], w as usize));
+            }
+            self.ctx.Unmap(&stage, 0);
+            Ok(px)
+        }
+    }
+
     /// Collects the GPU time of an earlier frame if it is ready. Never waits.
     pub fn poll_timer(&mut self) {
         if !self.pending { return; }
@@ -272,24 +303,7 @@ mod tests {
         let mut p = Pipeline::new(None, D3D_DRIVER_TYPE_WARP).unwrap();
         let (tex, srv) = p.source(src.0, src.1).unwrap();
         p.upload(&tex, yuy2, src.0).unwrap();
-        let mut d = D3D11_TEXTURE2D_DESC {
-            Width: dst.0, Height: dst.1, MipLevels: 1, ArraySize: 1, Format: DXGI_FORMAT_B8G8R8A8_UNORM,
-            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 }, BindFlags: D3D11_BIND_RENDER_TARGET.0 as u32, ..Default::default()
-        };
-        unsafe {
-            let (mut out, mut rtv, mut stage) = (None, None, None);
-            p.dev.CreateTexture2D(&d, None, Some(&mut out)).unwrap();
-            let out = out.unwrap();
-            p.dev.CreateRenderTargetView(&out, None, Some(&mut rtv)).unwrap();
-            p.draw(&srv, &Consts::new(s, true, false, src, dst, original), &rtv.unwrap(), (0.0, 0.0)).unwrap();
-            (d.Usage, d.BindFlags, d.CPUAccessFlags) = (D3D11_USAGE_STAGING, 0, D3D11_CPU_ACCESS_READ.0 as u32);
-            p.dev.CreateTexture2D(&d, None, Some(&mut stage)).unwrap();
-            let stage = stage.unwrap();
-            p.ctx.CopyResource(&stage, &out);
-            let mut m = D3D11_MAPPED_SUBRESOURCE::default();
-            p.ctx.Map(&stage, 0, D3D11_MAP_READ, 0, Some(&mut m)).unwrap();
-            (0..dst.1).flat_map(|y| std::slice::from_raw_parts((m.pData as *const u8).add((y * m.RowPitch) as usize) as *const [u8; 4], dst.0 as usize).to_vec()).collect()
-        }
+        p.picture(&srv, &Consts::new(s, true, false, src, dst, original)).unwrap()
     }
     fn near(a: [u8; 4], b: [u8; 4], tol: u8) -> bool { a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= tol) }
 

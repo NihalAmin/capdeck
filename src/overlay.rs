@@ -9,6 +9,7 @@ use windows::{
 };
 
 /// (cost, limit) in ms gets a bar, red above the limit; a line without one is a heading or note.
+#[derive(Clone)]
 pub struct Line { text: String, ms: Option<(f64, f64)> }
 pub fn note(text: impl Into<String>) -> Line { Line { text: text.into(), ms: None } }
 pub fn cost(text: impl Into<String>, ms: f64, limit: f64) -> Line { Line { text: text.into(), ms: Some((ms, limit)) } }
@@ -27,7 +28,8 @@ pub fn paint(lines: &[Line], font_px: i32) -> (Vec<u8>, u32, u32) {
         let mut cell = SIZE::default();
         let _ = GetTextExtentPoint32W(dc, &[b'0' as u16], &mut cell);
         let (cw, ch, pad) = (cell.cx.max(1), cell.cy.max(1), font_px / 2);
-        let (w, h) = (cw * (COLS + BAR + 1) + pad * 2, ch * lines.len() as i32 + pad * 2);
+        let cols = if lines.iter().any(|l| l.ms.is_some()) { COLS + BAR + 1 } else { lines.iter().map(|l| l.text.chars().count()).max().unwrap_or(0) as i32 };
+        let (w, h) = (cw * cols + pad * 2, ch * lines.len() as i32 + pad * 2);
         let info = BITMAPINFO {
             bmiHeader: BITMAPINFOHEADER {
                 biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: w, biHeight: -h, biPlanes: 1, biBitCount: 32, ..Default::default()
@@ -69,9 +71,22 @@ pub fn paint(lines: &[Line], font_px: i32) -> (Vec<u8>, u32, u32) {
     }
 }
 
+/// What the volume was just changed to.
+pub fn volume(percent: i32, mute: bool) -> String {
+    let n = percent as usize / 5;
+    format!("Volume {percent:>3}% {}{}{}", "█".repeat(n), "░".repeat(20 - n), if mute { " muted" } else { "" })
+}
+
 pub struct Overlay { pub srv: ID3D11ShaderResourceView, pub size: (u32, u32) }
 
 impl Overlay {
+    /// The performance lines, if on, with a short notice above them, such as a new volume.
+    /// None if there is nothing to show, or if it fails: never stop the video over a missing overlay.
+    pub fn panel(dev: &ID3D11Device, perf: &[Line], notice: &Option<String>, window_height: u32) -> Option<Self> {
+        let lines: Vec<Line> = notice.iter().map(note).chain(perf.iter().cloned()).collect();
+        if lines.is_empty() { return None; }
+        Overlay::new(dev, &lines, if perf.is_empty() { window_height * 2 } else { window_height }).ok()
+    }
     /// ponytail: a new small texture on each refresh (twice a second); reuse one if it ever shows up in timings.
     pub fn new(dev: &ID3D11Device, lines: &[Line], window_height: u32) -> Result<Self> {
         let (px, w, h) = paint(lines, (window_height as i32 / 70).max(13));

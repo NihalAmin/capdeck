@@ -30,6 +30,8 @@ GitHub sees your IP address when CapDeck checks, as with any download. To turn t
 - **Picture controls:** brightness, contrast, gamma and saturation
 - **Smoother fullscreen:** matches your monitor's refresh rate to the video, such as 120 Hz for 60 fps
 - **Performance overlay:** shows what every step of a frame costs, in milliseconds
+- **Quick volume:** turn the mouse wheel over the video to change it, or press M to mute
+- **Screenshots:** press S to save the upscaled picture as a PNG in your Pictures folder
 - **Simple menus:** change device, resolution, frame rate, format and audio while it runs
 - **One-click updates:** tells you when there is a new version and installs it when you say so
 - **Lightweight:** one program of about 0.7 MB, with nothing to install

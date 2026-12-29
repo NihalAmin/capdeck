@@ -6,6 +6,7 @@ mod nn;
 mod overlay;
 mod render;
 mod settings;
+mod shot;
 mod ui;
 mod update;
 mod video;
@@ -79,10 +80,13 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRES
             VK_ESCAPE if FULLSCREEN.load(Relaxed) => toggle_fullscreen(hwnd),
             VK_ESCAPE => std::process::exit(0),
             VK_SPACE => COMPARE.store(true, Relaxed),
+            VK_M => ui::toggle_mute(),
+            VK_S => shot::WANTED.store(true, Relaxed),
             _ => {}
         },
         WM_KEYUP if wp.0 == VK_SPACE.0 as usize => COMPARE.store(false, Relaxed),
         WM_KILLFOCUS => COMPARE.store(false, Relaxed),
+        WM_MOUSEWHEEL => ui::wheel((wp.0 >> 16) as i16 as i32),
         WM_RBUTTONUP => ui::popup(hwnd),
         WM_INITMENU => ui::refresh_bar(HMENU(wp.0 as _)),
         WM_COMMAND => ui::command(hwnd, wp.0 & 0xffff),
