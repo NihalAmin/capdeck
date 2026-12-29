@@ -8,7 +8,7 @@ CapDeck is a small, fast capture card viewer for Windows, built in Rust. It show
 
 Budget cards often come with basic software, or none. CapDeck picks the best mode your card offers, uncompressed when possible, then sharpens the picture and scales it to fit your monitor.
 
-![A console game running in the CapDeck window, with its menus and live stats in the title bar](assets/main.jpg)
+![CapDeck in use: a game playing, then the original picture against FSRCNNX, then the performance overlay](assets/demo.webp)
 
 ## Download
 
@@ -25,6 +25,8 @@ CapDeck asks GitHub for a newer version when it starts. If there is one, the men
 GitHub sees your IP address when CapDeck checks, as with any download. To turn this off, untick **Update > Check at startup**. Versions 0.1.0 and 0.1.1 don't have the updater, so they need one last manual update.
 
 ## Features
+
+![A console game running in the CapDeck window, with its menus and live stats in the title bar](assets/main.jpg)
 
 - **Upscaling:** FSR 1 (fast) or FSRCNNX, a small AI upscaler
 - **Crisper at native size:** the upscalers can also run when the picture isn't enlarged, for sharpening with less grain
