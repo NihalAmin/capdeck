@@ -1,3 +1,7 @@
+
+
+
+
 ![CapDeck: get more from your budget capture card](assets/banner.png)
 
 # CapDeck
@@ -8,7 +12,7 @@ CapDeck is a small, fast capture card viewer for Windows, built in Rust. It show
 
 Budget cards often come with basic software, or none. CapDeck picks the best mode your card offers, uncompressed when possible, then sharpens the picture and scales it to fit your monitor.
 
-![CapDeck in use: a game playing, then the original picture against FSRCNNX, then the performance overlay](assets/demo.webp)
+https://github.com/user-attachments/assets/2bcf4935-b816-4ec4-9b71-8906aa93891f
 
 ## Download
 
