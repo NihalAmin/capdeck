@@ -63,12 +63,22 @@ To see these numbers on your own PC, turn on **View > Performance overlay**. Her
 
 ![The performance overlay on top of a game, listing the time for each step: 16.06 ms for the capture card, 6.36 ms added by CapDeck](assets/overlay.jpg)
 
+## Tested capture cards
+
+| Card | Chip | Result |
+|---|---|---|
+| PiBOX India VC304D (VC-304D) | MacroSilicon MS2131 | Works: uncompressed 1080p60 over USB 3 |
+
+Looking for PiBOX capture card software for Windows? CapDeck is a free viewer you can use instead of OBS when you only want to play. CapDeck isn't made by or connected with PiBOX.
+
+Using another card? [Tell us how it works](https://github.com/NihalAmin/capdeck/issues/new/choose), so it can be added here.
+
 ## Good to know
 
 - Upscaling makes the picture cleaner, but it can't restore detail your card never captured.
 - FSRCNNX needs a reasonably capable graphics card. Use FSR on integrated graphics.
 - CapDeck is a live viewer. It doesn't record or stream.
-- It works with devices Windows sees as a standard video source. So far it has been tested with one USB 3 card.
+- It works with devices Windows sees as a standard video source. So far it has been tested with [one USB 3 card](#tested-capture-cards).
 - Uncompressed 1080p60 needs a USB 3 card in a USB 3 port.
 
 ## Build
