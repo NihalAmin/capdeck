@@ -51,7 +51,7 @@ USB 3 capture card, uncompressed 1080p60, scaled to 1440p on a GTX 1650 Ti, with
 | Capture card and USB | 16.4 ms | 16.1 ms |
 | Added by CapDeck | 4.8 ms | 6.4 ms |
 
-Measured in December 2026 with a build after version 0.1.2. Each number is a half-second average, so expect small changes between readings. These times leave out your monitor's own delay and any processing inside the card.
+Measured in December 2026 with version 0.1.3. Each number is a half-second average, so expect small changes between readings. These times leave out your monitor's own delay and any processing inside the card.
 
 To see these numbers on your own PC, turn on **View > Performance overlay**. Here it is on a 1440p screen with FSRCNNX:
 
