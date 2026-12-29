@@ -8,6 +8,8 @@ CapDeck is a small, fast capture card viewer for Windows, built in Rust. It show
 
 Budget cards often come with basic software, or none. CapDeck picks the best mode your card offers, uncompressed when possible, then sharpens the picture and scales it to fit your monitor.
 
+![A console game running in the CapDeck window, with its menus and live stats in the title bar](assets/main.jpg)
+
 ## Download
 
 1. Get the zip from the [latest release](https://github.com/NihalAmin/capdeck/releases/latest) and extract it.
@@ -36,16 +38,24 @@ GitHub sees your IP address when CapDeck checks, as with any download. To turn t
 - **One-click updates:** tells you when there is a new version and installs it when you say so
 - **Lightweight:** one program of about 0.7 MB, with nothing to install
 
+**1080p shown at 1440p, zoomed in 3x.** FSR and FSRCNNX are shown with CapDeck's default sharpening and debanding. The original has neither. Hold Space while playing to compare on your own screen.
+
+![The same game scene three times: the original is softer, while sign lettering and leaves are crisper with FSR and FSRCNNX](assets/upscalers.jpg)
+
 ## Measured performance
 
-USB 3 capture card, uncompressed 1080p60, scaled to 1440p on a GTX 1650 Ti with FSRCNNX, sharpening and debanding on:
+USB 3 capture card, uncompressed 1080p60, scaled to 1440p on a GTX 1650 Ti, with sharpening and debanding on:
 
-| Step | Time per frame |
-|---|---|
-| Capture card and USB | 16.7 ms |
-| Added by CapDeck | 8.6 ms |
+| Step | FSR (default) | FSRCNNX |
+|---|---|---|
+| Capture card and USB | 16.4 ms | 16.1 ms |
+| Added by CapDeck | 4.8 ms | 6.4 ms |
 
-Measured with version 0.1.0; 0.1.1 does less work per frame. FSR is the default and is faster than FSRCNNX. These times leave out your monitor's own delay and any processing inside the card.
+Measured in December 2026 with a build after version 0.1.2. Each number is a half-second average, so expect small changes between readings. These times leave out your monitor's own delay and any processing inside the card.
+
+To see these numbers on your own PC, turn on **View > Performance overlay**. Here it is on a 1440p screen with FSRCNNX:
+
+![The performance overlay on top of a game, listing the time for each step: 16.06 ms for the capture card, 6.36 ms added by CapDeck](assets/overlay.jpg)
 
 ## Good to know
 
